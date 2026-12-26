@@ -1,0 +1,357 @@
+/* ============================================================
+   CSS Custom Properties
+   ============================================================ */
+:root {
+    --sidebar-width: 240px;
+    --sidebar-bg: #1a1a2e;
+    --sidebar-text: #e0e0e0;
+    --sidebar-hover: #16213e;
+    --accent: #0f3460;
+    --navbar-height: 56px;
+}
+
+/* ============================================================
+   Global Reset / Base
+   ============================================================ */
+html, body {
+    height: 100%;
+    font-size: 14px;
+}
+
+body {
+    background-color: #f4f6f9;
+    color: #333;
+}
+
+/* ============================================================
+   Top Navbar
+   ============================================================ */
+#topNavbar {
+    height: var(--navbar-height);
+    z-index: 1040;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+/* ============================================================
+   Page Wrapper
+   ============================================================ */
+#pageWrapper {
+    min-height: 100vh;
+    padding-top: var(--navbar-height);
+}
+
+/* ============================================================
+   Sidebar
+   ============================================================ */
+.sidebar {
+    width: var(--sidebar-width);
+    min-width: var(--sidebar-width);
+    background-color: var(--sidebar-bg);
+    color: var(--sidebar-text);
+    min-height: calc(100vh - var(--navbar-height));
+    position: sticky;
+    top: var(--navbar-height);
+    height: calc(100vh - var(--navbar-height));
+    overflow-y: auto;
+    overflow-x: hidden;
+    z-index: 1030;
+    transition: transform 0.3s ease, width 0.3s ease;
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent) var(--sidebar-bg);
+}
+
+.sidebar::-webkit-scrollbar {
+    width: 4px;
+}
+.sidebar::-webkit-scrollbar-track {
+    background: var(--sidebar-bg);
+}
+.sidebar::-webkit-scrollbar-thumb {
+    background-color: var(--accent);
+    border-radius: 2px;
+}
+
+.sidebar-divider {
+    border-color: rgba(255,255,255,0.15);
+    margin: 0.5rem 0;
+}
+
+.sidebar-section-label {
+    display: block;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: rgba(255,255,255,0.4);
+    font-weight: 600;
+    margin-top: 0.5rem;
+}
+
+.sidebar-link {
+    color: var(--sidebar-text) !important;
+    border-radius: 6px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    display: flex;
+    align-items: center;
+    transition: background-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+}
+
+.sidebar-link:hover {
+    background-color: var(--sidebar-hover) !important;
+    color: #fff !important;
+}
+
+.sidebar-link.active {
+    background-color: var(--accent) !important;
+    color: #fff !important;
+    font-weight: 600;
+}
+
+/* ============================================================
+   Sidebar Overlay (mobile)
+   ============================================================ */
+.sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 1025;
+}
+
+.sidebar-overlay.show {
+    display: block;
+}
+
+/* ============================================================
+   Main Content Area
+   ============================================================ */
+.main-content {
+    min-width: 0;
+    padding: 1.5rem;
+    flex: 1;
+}
+
+/* ============================================================
+   Responsive — Tablet & Mobile Sidebar
+   (treat <= lg breakpoint as overlay sidebar)
+   ============================================================ */
+@media (max-width: 991.98px) {
+    .sidebar {
+        position: fixed;
+        top: var(--navbar-height);
+        left: 0;
+        height: calc(100vh - var(--navbar-height));
+        transform: translateX(-100%);
+        z-index: 1035;
+        min-height: unset;
+    }
+
+    .sidebar.open {
+        transform: translateX(0);
+    }
+
+    .main-content {
+        padding: 1rem;
+    }
+}
+
+/* ============================================================
+   Dashboard Stat Cards
+   ============================================================ */
+.stat-card {
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    transition: box-shadow 0.2s ease;
+}
+
+.stat-card:hover {
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+}
+
+.stat-card .stat-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+}
+
+.stat-card .stat-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.stat-card .stat-label {
+    font-size: 0.8rem;
+    color: #6c757d;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+}
+
+/* ============================================================
+   Page Header
+   ============================================================ */
+.page-header {
+    padding-bottom: 1rem;
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid #dee2e6;
+}
+
+.page-header h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 0;
+    color: #1a1a2e;
+}
+
+/* ============================================================
+   Tables
+   ============================================================ */
+.table th {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #6c757d;
+    font-weight: 600;
+    background-color: #f8f9fa;
+    border-top: none;
+}
+
+.table-hover tbody tr:hover {
+    background-color: rgba(13, 110, 253, 0.04);
+    cursor: pointer;
+}
+
+/* ============================================================
+   Count Page — Tablet / Warehouse Optimised
+   ============================================================ */
+.count-page .qty-input {
+    font-size: 2rem;
+    font-weight: 700;
+    height: 3.5rem;
+    text-align: center;
+    letter-spacing: 0.05em;
+}
+
+.count-page .stock-search-result {
+    cursor: pointer;
+    transition: background-color 0.1s;
+}
+
+.count-page .stock-search-result:hover,
+.count-page .stock-search-result:focus {
+    background-color: #e8f0fe;
+}
+
+.count-page .session-banner {
+    background: var(--sidebar-bg);
+    color: #fff;
+    border-radius: 10px;
+    padding: 0.75rem 1.25rem;
+    margin-bottom: 1.25rem;
+}
+
+.count-page .add-form-card {
+    border: 2px solid #0d6efd;
+    border-radius: 10px;
+}
+
+.count-page .variance-positive {
+    color: #198754;
+    font-weight: 700;
+}
+
+.count-page .variance-negative {
+    color: #dc3545;
+    font-weight: 700;
+}
+
+.count-page .variance-zero {
+    color: #6c757d;
+}
+
+/* Touch-friendly buttons for warehouse use */
+.count-page .btn-warehouse {
+    min-height: 48px;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+/* ============================================================
+   Variance Colours (shared)
+   ============================================================ */
+.text-variance-pos {
+    color: #198754;
+    font-weight: 700;
+}
+
+.text-variance-neg {
+    color: #dc3545;
+    font-weight: 700;
+}
+
+/* ============================================================
+   Status Badges
+   ============================================================ */
+.badge-open      { background-color: #198754; }
+.badge-submitted { background-color: #ffc107; color: #212529; }
+.badge-approved  { background-color: #0d6efd; }
+
+/* ============================================================
+   Chart Containers
+   ============================================================ */
+.chart-container {
+    position: relative;
+    width: 100%;
+}
+
+/* ============================================================
+   Login Page
+   ============================================================ */
+.login-wrapper {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.login-card {
+    width: 100%;
+    max-width: 420px;
+    border: none;
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+
+.login-logo {
+    font-size: 2.5rem;
+    color: var(--accent);
+}
+
+/* ============================================================
+   Misc Utilities
+   ============================================================ */
+.cursor-pointer { cursor: pointer; }
+.fw-600 { font-weight: 600; }
+.fs-sm  { font-size: 0.8125rem; }
+
+/* Ensure card shadows are subtle */
+.card {
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+}
+
+/* Search results table highlight on hover */
+.search-result-row {
+    cursor: pointer;
+}
+.search-result-row:hover {
+    background-color: #dbeafe !important;
+}
