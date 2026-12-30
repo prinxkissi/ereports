@@ -1,0 +1,16 @@
+CREATE TABLE IF NOT EXISTS sales_tranx ( SalesTranxNo INTEGER PRIMARY KEY, ItemCode TEXT, ItemName TEXT, QtySold REAL, DateSold TEXT, BuyerName TEXT, SaleType TEXT, CredCustName TEXT, Amount REAL, SoldBy TEXT, RecieptNo TEXT, Paymode TEXT, TranxType TEXT, RetailPrice REAL, DiscountAmount REAL, VAT REAL, AmountPayable REAL );
+CREATE TABLE IF NOT EXISTS expense ( TransactionID INTEGER PRIMARY KEY, TransactionDate TEXT, Particulars TEXT, Amount REAL, Category TEXT, Description TEXT, PaymentMethod TEXT, Shopname TEXT, Shopno TEXT, ActiveUser TEXT );
+CREATE TABLE IF NOT EXISTS inventory_ledger ( TranxID INTEGER PRIMARY KEY, ItemCode TEXT, ItemName TEXT, TranxType TEXT, QtyRecieved REAL, QtyIssued REAL, StockBalance REAL, LedgerDate TEXT, LedgerTime TEXT );
+CREATE TABLE IF NOT EXISTS stock_mast ( ProdCode TEXT PRIMARY KEY, ProdName TEXT, ItemName TEXT, ProdQty REAL, RetailPrice REAL, CostPrice REAL, LeastQtyReminder REAL, ProdCat TEXT, ProdLine TEXT, Units TEXT );
+CREATE TABLE IF NOT EXISTS customer ( CustomerNo INTEGER PRIMARY KEY, CustomerName TEXT, CurrentBalance REAL, CreditLimit REAL );
+CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS web_users ( username TEXT PRIMARY KEY, pw_hash TEXT NOT NULL, display TEXT, active INTEGER NOT NULL DEFAULT 1, source TEXT NOT NULL DEFAULT 'manual', alias TEXT );
+CREATE TABLE IF NOT EXISTS login_attempts ( k TEXT PRIMARY KEY, n INTEGER NOT NULL, first_ts INTEGER NOT NULL );
+CREATE TABLE IF NOT EXISTS sales_daily ( DateSold TEXT NOT NULL, SaleType TEXT NOT NULL, Amount REAL NOT NULL, Units REAL NOT NULL, Receipts INTEGER NOT NULL, PRIMARY KEY (DateSold, SaleType) );
+CREATE TABLE IF NOT EXISTS receiving ( GoodsId INTEGER PRIMARY KEY, DateReceived TEXT, InvoiceNo TEXT, Supplier TEXT, ProdCode TEXT, ItemName TEXT, Qty REAL, UnitCost REAL, Amount REAL, Discount REAL, Vat REAL, TranxType TEXT, ReceivedBy TEXT );
+CREATE TABLE IF NOT EXISTS profit_daily ( Day TEXT PRIMARY KEY, Sales REAL, Cost REAL, Discount REAL, NoCostLines REAL, NoCostSales REAL );
+CREATE INDEX IF NOT EXISTS ix_sales_date ON sales_tranx(DateSold);
+CREATE INDEX IF NOT EXISTS ix_expense_date ON expense(TransactionDate);
+CREATE INDEX IF NOT EXISTS ix_ledger_item_date ON inventory_ledger(ItemCode, LedgerDate);
+CREATE INDEX IF NOT EXISTS ix_receiving_date ON receiving(DateReceived, InvoiceNo);
+CREATE INDEX IF NOT EXISTS ix_receiving_item ON receiving(ProdCode, DateReceived);

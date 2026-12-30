@@ -1,0 +1,24 @@
+# The GitHub repo is PUBLIC: everything is ignored unless it is listed here.
+# Never add wrangler.toml: it names one shop's database, and this repo publishes another site.
+/*
+!/.gitignore
+!/README.md
+!/CLIENT-SETUP-GUIDE.md
+!/New-ClientSite.ps1
+!/schema.sql
+!/schema-console.sql
+!/functions/
+!/public/
+!/migrations/
+!/sync/
+!/tools/
+
+/sync/*
+!/sync/Sync-EasyTrack.ps1
+!/sync/Install-SyncTask.ps1
+/tools/*
+!/tools/Make-ClientKit.ps1
+!/tools/make-user.mjs
+
+.dev.vars
+.wrangler/

@@ -15,6 +15,7 @@ const SYNC_TABLES = {
   inventory_ledger: { key: 'TranxID', cols: ['TranxID','ItemCode','ItemName','TranxType','QtyRecieved','QtyIssued','StockBalance','LedgerDate','LedgerTime'] },
   stock_mast: { key: 'ProdCode', cols: ['ProdCode','ProdName','ItemName','ProdQty','RetailPrice','CostPrice','LeastQtyReminder','ProdCat','ProdLine','Units'] },
   customer: { key: 'CustomerNo', cols: ['CustomerNo','CustomerName','CurrentBalance','CreditLimit'] },
+  profit_daily: { key: 'Day', cols: ['Day','Sales','Cost','Discount','NoCostLines','NoCostSales'] },
   receiving: { key: 'GoodsId', cols: ['GoodsId','DateReceived','InvoiceNo','Supplier','ProdCode','ItemName','Qty','UnitCost','Amount','Discount','Vat','TranxType','ReceivedBy'] },
 };
 const META_KEYS = new Set(['shop_name', 'active_stocktakes', 'row_counts']);
@@ -86,7 +87,7 @@ const cookie = (v, maxAge) => `etr_s=${v}; Path=/; HttpOnly; Secure; SameSite=La
 
 // ---------------------------------------------------------------- layout
 const NAV = [
-  ['Reports', [['/Reports', 'bi-speedometer2', 'Dashboard'], ['/Reports/Sales', 'bi-graph-up', 'Sales'], ['/Reports/Expenses', 'bi-receipt-cutoff', 'Expenses'], ['/Reports/Receiving', 'bi-truck', 'Receiving'], ['/StockArea', 'bi-box-seam', 'Stock Area']]],
+  ['Reports', [['/Reports', 'bi-speedometer2', 'Dashboard'], ['/Reports/Sales', 'bi-graph-up', 'Sales'], ['/Reports/Profit', 'bi-cash-stack', 'Profit'], ['/Reports/Expenses', 'bi-receipt-cutoff', 'Expenses'], ['/Reports/Receiving', 'bi-truck', 'Receiving'], ['/StockArea', 'bi-box-seam', 'Stock Area']]],
   ['Customers', [['/Customers', 'bi-person-lines-fill', 'Customers'], ['/Customers/Credit', 'bi-credit-card-2-front', 'Credit Sales']]],
 ];
 async function getMeta(env) {
@@ -172,10 +173,21 @@ async function dashboard(env, ctx) {
   ]);
   const s30 = (await env.DB.prepare(`SELECT d, SUM(a) t FROM ${SALES} WHERE d>=? AND d<=? GROUP BY d ORDER BY d`).bind(from30, today).all()).results;
   const e30 = (await env.DB.prepare('SELECT TransactionDate d, SUM(Amount) t FROM expense WHERE TransactionDate>=? AND TransactionDate<=? GROUP BY TransactionDate ORDER BY TransactionDate').bind(from30, today).all()).results;
+  // The same figure as the Profit page and EasyTrack's report. No figures yet (or an older site): a dash.
+  let profitToday = null, profitMonth = null;
+  try {
+    if (await env.DB.prepare('SELECT 1 v FROM profit_daily LIMIT 1').first()) {
+      const made = (f) => one('SELECT COALESCE(SUM(Sales - Cost),0) v FROM profit_daily WHERE Day>=? AND Day<=?', f, today);
+      profitToday = await made(today); profitMonth = await made(first);
+    }
+  } catch (e) { if (!/no such table/i.test(String(e && e.message))) throw e; }
+  const profitCard = (icon, value, label) => value === null
+    ? iconCard(icon, 'secondary', '—', label)
+    : iconCard(icon, num(value) < -0.004 ? 'danger' : 'success', signed(value), label, tone(value));
   const d = new Date();
   const main = `<div class="page-header"><h1><i class="bi bi-speedometer2 me-2 text-primary"></i>Dashboard</h1><p class="text-muted mb-0 small">Overview for today • ${DOW[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}</p></div>
 <div class="row g-3 mb-4">${iconCard('bi-currency-dollar', 'primary', money(salesToday), 'Sales Today', '', 'col-6')}${iconCard('bi-calendar-month', 'success', money(salesMonth), 'This Month', '', 'col-6')}</div>
-<div class="row g-3 mb-4">${iconCard('bi-receipt-cutoff', 'danger', money(expToday), 'Expenses Today')}${iconCard('bi-calendar2-minus', 'secondary', money(expMonth), 'Expenses This Month')}${iconCard('bi-graph-up-arrow', 'success', money(salesToday - expToday), 'Net Today (Sales − Expenses)', 'text-success')}${iconCard('bi-piggy-bank', 'info', money(salesMonth - expMonth), 'Net This Month', 'text-success')}</div>
+<div class="row g-3 mb-4">${iconCard('bi-receipt-cutoff', 'danger', money(expToday), 'Expenses Today')}${iconCard('bi-calendar2-minus', 'secondary', money(expMonth), 'Expenses This Month')}${profitCard('bi-graph-up-arrow', profitToday, 'Profit Today')}${profitCard('bi-piggy-bank', profitMonth, 'Profit This Month')}</div>
 <div class="card mb-4"><div class="card-header bg-white py-3 d-flex align-items-center justify-content-between"><h5 class="mb-0 fw-bold"><i class="bi bi-graph-up me-2 text-primary"></i>Sales — Last 30 Days</h5><a href="/Reports/Sales" class="btn btn-sm btn-outline-primary">View Details</a></div><div class="card-body"><div class="chart-container" style="height: 300px;"><canvas id="salesChart"></canvas></div></div></div>
 <div class="card"><div class="card-header bg-white py-3 d-flex align-items-center justify-content-between"><h5 class="mb-0 fw-bold"><i class="bi bi-receipt-cutoff me-2 text-danger"></i>Expenses — Last 30 Days</h5><a href="/Reports/Expenses" class="btn btn-sm btn-outline-danger">View Details</a></div><div class="card-body"><div class="chart-container" style="height: 300px;"><canvas id="expensesChart"></canvas></div></div></div>
 ${chartData('chartSales', { type: 'line', color: '#0d6efd', label: 'Daily Sales', labels: s30.map((r) => fmtDate(r.d).slice(0, 6)), data: s30.map((r) => num(r.t)) })}
@@ -288,6 +300,69 @@ ${num(left.n) ? `<p class="small text-muted">Not included: ${whole(left.n)} retu
   return layout({ title: 'Receiving', active: '/Reports/Receiving', main, ...ctx });
 }
 
+// Profit per day is worked out on the shop laptop, by the same rule as EasyTrack's "Sales Profit" report:
+// (selling price - cost price) x quantity, and no profit on a line without a cost price. Kept for every date.
+const signed = (v) => (num(v) < -0.004 ? '−' : '') + money(Math.abs(num(v)));
+const tone = (v) => (num(v) < -0.004 ? 'text-danger' : 'text-success');
+async function profitPage(env, url, ctx) {
+  const today = todayStr(), month = today.slice(0, 8) + '01';
+  let from = url.searchParams.get('from'), to = url.searchParams.get('to');
+  if (!isDate(to)) to = today;
+  if (!isDate(from)) from = to.slice(0, 8) + '01';
+  if (from > to) [from, to] = [to, from];
+  const qs = (o) => '?' + new URLSearchParams(o).toString();
+  const head = header('bi-cash-stack', 'Profit', 'Sales less the cost of the goods, worked out as in EasyTrack\'s Sales Profit report.');
+  const page = (body) => layout({ title: 'Profit', active: '/Reports/Profit', main: head + body, ...ctx });
+  let first, sold;
+  try {
+    first = (await env.DB.prepare('SELECT MIN(Day) d FROM profit_daily').first())?.d;
+    sold = (await env.DB.prepare('SELECT Day d, Sales s, Cost c, Discount x, NoCostLines n, NoCostSales u FROM profit_daily WHERE Day>=? AND Day<=?').bind(from, to).all()).results;
+  } catch (e) {
+    if (!/no such table/i.test(String(e && e.message))) throw e;
+    return page('<div class="alert alert-info">Profit is not set up on this site yet.</div>');
+  }
+  if (!first) return page('<div class="alert alert-info">Profit figures have not arrived from the shop yet. They appear after the next copy from the shop computer.</div>');
+  const spent = (await env.DB.prepare('SELECT TransactionDate d, SUM(Amount) e FROM expense WHERE TransactionDate>=? AND TransactionDate<=? GROUP BY TransactionDate').bind(from, to).all()).results;
+
+  const byDay = new Map();
+  const dayOf = (d) => byDay.get(d) || byDay.set(d, { d, s: 0, c: 0, x: 0, u: 0, n: 0, e: 0 }).get(d);
+  for (const r of sold) Object.assign(dayOf(r.d), { s: num(r.s), c: num(r.c), x: num(r.x), u: num(r.u), n: num(r.n) });
+  for (const r of spent) dayOf(r.d).e = num(r.e);
+  const days = [...byDay.values()].sort((a, b) => (a.d < b.d ? 1 : -1));
+  const net = (r) => r.s - r.c;   // EasyTrack's Sales Profit: amount less the cost saved on each line. Expenses are shown apart.
+  const t = days.reduce((a, r) => { for (const k of ['s', 'c', 'x', 'u', 'n', 'e']) a[k] += r[k]; return a; }, { s: 0, c: 0, x: 0, u: 0, n: 0, e: 0 });
+
+  const lastEnd = addDays(month, -1);
+  const presets = [['Today', today, today], ['This month', month, today], ['Last month', lastEnd.slice(0, 8) + '01', lastEnd], ['This year', today.slice(0, 4) + '-01-01', today], ['All time', first, today]];
+  const chips = `<div class="preset-row" role="group" aria-label="Quick date ranges">${presets.map(([label, f, e]) => { const on = f === from && e === to; return `<a class="btn btn-sm ${on ? 'btn-primary' : 'btn-outline-secondary'}"${on ? ' aria-current="true"' : ''} href="${qs({ from: f, to: e })}">${label}</a>`; }).join('')}</div>`;
+
+  const line = (label, value, cls = '') => `<div class="${cls}"><dt>${label}</dt><dd>${value}</dd></div>`;
+  const less = (v) => (v < 0 ? '+ ' + money(-v) : '− ' + money(v));
+  const summary = `<div class="card mb-4"><div class="card-body"><p class="stat-label mb-1">Profit, ${fmtDate(from)} to ${fmtDate(to)}</p><p class="profit-net ${tone(net(t))}">${signed(net(t))}</p><dl class="profit-lines">${
+    line('Sales amount', money(t.s))}${line('Cost of the goods sold', less(t.c))}${line('Profit', signed(net(t)), 'is-total')}${
+    line('Expenses', less(t.e))}${line('Left after expenses', signed(net(t) - t.e), 'is-total')}</dl></div></div>`;
+
+  // One bar a day, or one a month for long ranges.
+  const long = (Date.parse(to) - Date.parse(from)) / 86400000 > 62;
+  const bars = new Map();
+  for (const r of days.slice().reverse()) { const k = long ? r.d.slice(0, 7) : r.d; bars.set(k, (bars.get(k) || 0) + net(r)); }
+  const labels = [...bars.keys()].map((k) => (long ? `${MON[+k.slice(5) - 1]} ${k.slice(2, 4)}` : fmtDate(k).slice(0, 6)));
+  const chart = days.length ? `<div class="card mb-4"><div class="card-header bg-white py-3"><h5 class="mb-0 fw-bold"><i class="bi bi-bar-chart me-2 text-primary"></i>Profit by ${long ? 'month' : 'day'}</h5></div><div class="card-body"><div class="chart-container" style="height: 250px;"><canvas id="profitChart" role="img" aria-label="Profit by ${long ? 'month' : 'day'}. The same figures are in the table below."></canvas></div></div></div>${
+    chartData('chartProfit', { type: 'bar', color: '#198754', label: 'Profit', labels, data: [...bars.values()].map((v) => Math.round(v * 100) / 100) })}` : '';
+
+  const soldDays = days.filter((r) => r.s || r.c);
+  const p = pageOf(soldDays, url.searchParams.get('pp'));
+  const cell = (label, value, cls = '') => `<td data-label="${label}" class="text-end ${cls}">${value}</td>`;
+  const table = `<div class="card"><div class="card-header bg-white py-3"><h5 class="mb-0 fw-bold"><i class="bi bi-table me-2"></i>Day by day <span class="badge bg-secondary ms-1">${soldDays.length}</span></h5></div><div class="card-body p-0">${soldDays.length
+    ? `<table class="table table-hover table-cards mb-0"><thead><tr><th>Date</th><th class="text-end">Sales</th><th class="text-end">Cost</th><th class="text-end">Profit</th></tr></thead><tbody>${
+      p.items.map((r) => `<tr><td class="cell-name">${fmtDate(r.d)} <span class="text-muted fw-normal small">${DOW[new Date(r.d + 'T00:00:00Z').getUTCDay()].slice(0, 3)}</span></td>${
+        cell('Sales', money(r.s))}${cell('Cost', money(r.c))}${cell('Profit', signed(net(r)), 'fw-bold ' + tone(net(r)))}</tr>`).join('')
+    }</tbody></table>${dayPager(p, soldDays.length, (n) => qs({ from, to, pp: n }))}`
+    : emptyBox('bi-inboxes', 'No sales or expenses in this range.')}</div></div>`;
+
+  return page(chips + rangeForm('/Reports/Profit', from, to, 'This month') + summary + chart + table);
+}
+
 const searchBox = () => `<div class="mb-3" data-item-search><label for="itemSearch" class="form-label fw-semibold small mb-1">Search by item name</label><div class="position-relative"><input id="itemSearch" type="search" class="form-control" placeholder="Start typing an item name" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="itemSuggest" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"><ul id="itemSuggest" class="item-suggest" role="listbox" aria-label="Matching items" hidden></ul></div><div class="small text-muted mt-1" role="status" aria-live="polite" data-search-status></div></div>`;
 const SEARCH_JS = '<script src="/js/search.js"></script>';
 const itemRow = (name, cat, cells) => `<tr data-name="${esc(name)}" data-cat="${esc(cat || '')}">${cells}</tr>`;
@@ -299,7 +374,7 @@ function stockTable(rows, cols) {
 }
 async function stockArea(ctx) {
   const main = `${header('bi-box-seam', 'Stock Area', 'Stock balances and stock account reports')}<div class="row g-3">
-<div class="col-12 col-lg-6"><div class="card h-100"><div class="card-body"><h5 class="card-title mb-2"><i class="bi bi-list-check me-2 text-primary"></i>Stock Balances</h5><p class="card-text text-muted small mb-3">Choose the source table for balances.</p><div class="d-flex flex-wrap gap-2"><a class="btn btn-primary" href="/StockArea/StockMastBalances">StockMast (current)</a><a class="btn btn-outline-primary" href="/StockArea/Balances">InventoryLedger (as at)</a></div></div></div></div>
+<div class="col-12 col-lg-6"><div class="card h-100"><div class="card-body"><h5 class="card-title mb-2"><i class="bi bi-list-check me-2 text-primary"></i>Stock Balances</h5><p class="card-text text-muted small mb-3">The quantity on hand for each item now.</p><a class="btn btn-primary" href="/StockArea/StockMastBalances">View balances</a></div></div></div>
 <div class="col-12 col-lg-6"><div class="card h-100"><div class="card-body"><h5 class="card-title mb-2"><i class="bi bi-journal-text me-2 text-primary"></i>Stock Account</h5><p class="card-text text-muted small mb-3">Balance B/F, Stock In, Stock Out, and Balance for a selected date range.</p><a class="btn btn-primary" href="/StockArea/Account">View stock account</a></div></div></div></div>`;
   return layout({ title: 'Stock Area', active: '/StockArea', main, ...ctx });
 }
@@ -309,15 +384,6 @@ async function stockMastBalances(env, ctx) {
   const main = `<div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-2"><div><h1><i class="bi bi-database me-2 text-primary"></i>StockMast Balances</h1><p class="text-muted mb-0 small">Current on-hand per item from StockMast.</p></div><a class="btn btn-outline-secondary" href="/StockArea"><i class="bi bi-arrow-left me-1"></i>Back</a></div>
 ${searchBox()}<div class="card"><div class="card-header bg-white py-3"><h5 class="mb-0 fw-bold">Items <span class="badge bg-secondary ms-1">${rows.length}</span></h5><small class="text-muted">Sorted by item name</small></div><div class="card-body p-0">${body}</div></div>`;
   return layout({ title: 'StockMast Balances', active: '/StockArea', main, extraScripts: SEARCH_JS, ...ctx });
-}
-async function ledgerBalances(env, url, ctx) {
-  let asAt = url.searchParams.get('asat'); if (!isDate(asAt)) asAt = todayStr();
-  const rows = (await env.DB.prepare(`SELECT i.ItemCode, i.n, (SELECT StockBalance FROM inventory_ledger l WHERE l.ItemCode=i.ItemCode AND l.LedgerDate<=? ORDER BY l.LedgerDate DESC, l.LedgerTime DESC, l.TranxID DESC LIMIT 1) bal, (SELECT TRIM(ProdCat) FROM stock_mast s WHERE s.ProdCode=i.ItemCode) cat FROM (SELECT ItemCode, COALESCE(NULLIF(TRIM(MAX(ItemName)),''), ItemCode) n FROM inventory_ledger GROUP BY ItemCode) i ORDER BY i.n, i.ItemCode`).bind(asAt).all()).results.filter((r) => r.bal !== null);
-  const body = stockTable(rows.map((r) => itemRow(r.n, r.cat, td('Code', esc(r.ItemCode)) + nameCell(r.n, r.cat) + td('Balance', qty(r.bal), 'text-end fw-semibold'))), [['Item Code'], ['Item Name'], ['Balance', 1]]);
-  const main = `<div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-2"><div><h1><i class="bi bi-list-check me-2 text-primary"></i>Ledger Balances</h1><p class="text-muted mb-0 small">Latest balance per item from the inventory ledger as at ${fmtDate(asAt)}.</p></div><a class="btn btn-outline-secondary" href="/StockArea"><i class="bi bi-arrow-left me-1"></i>Back</a></div>
-<div class="card mb-4"><div class="card-body py-3"><form method="get" class="row g-2 align-items-end"><div class="col-auto"><label class="form-label fw-semibold small mb-1">As at</label><input type="date" name="asat" class="form-control" value="${asAt}"></div><div class="col-auto"><button type="submit" class="btn btn-primary"><i class="bi bi-funnel me-1"></i>Apply</button><a href="/StockArea/Balances" class="btn btn-outline-secondary ms-1">Today</a></div></form></div></div>
-${searchBox()}<div class="card"><div class="card-header bg-white py-3"><h5 class="mb-0 fw-bold">Items <span class="badge bg-secondary ms-1">${rows.length}</span></h5><small class="text-muted">From InventoryLedger</small></div><div class="card-body p-0">${body}</div></div>`;
-  return layout({ title: 'Ledger Balances', active: '/StockArea', main, extraScripts: SEARCH_JS, ...ctx });
 }
 async function stockAccount(env, url, ctx) {
   const { from, to } = range(url);
@@ -485,10 +551,10 @@ export async function onRequest({ request, env }) {
       case '/Reports': return htmlResponse(await dashboard(env, ctx));
       case '/Reports/Sales': return htmlResponse(await salesPage(env, url, ctx));
       case '/Reports/Expenses': { const r = await expensesPage(env, url, ctx); return typeof r === 'string' ? htmlResponse(r) : r; }
+      case '/Reports/Profit': return htmlResponse(await profitPage(env, url, ctx));
       case '/Reports/Receiving': return htmlResponse(await receivingPage(env, url, ctx));
       case '/StockArea': return htmlResponse(await stockArea(ctx));
       case '/StockArea/StockMastBalances': return htmlResponse(await stockMastBalances(env, ctx));
-      case '/StockArea/Balances': return htmlResponse(await ledgerBalances(env, url, ctx));
       case '/StockArea/Account': return htmlResponse(await stockAccount(env, url, ctx));
       case '/Customers': return htmlResponse(await customersPage(env, url, ctx));
       case '/Customers/Credit': return htmlResponse(await creditPage(env, url, ctx));

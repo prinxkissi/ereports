@@ -44,4 +44,5 @@
   draw('chartSales', 'salesChart');
   draw('chartExpenses', 'expensesChart');
   draw('chartSalesBar', 'salesBarChart');
+  draw('chartProfit', 'profitChart');
 })();

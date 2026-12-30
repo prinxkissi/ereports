@@ -98,3 +98,14 @@ tr[hidden] { display: none !important; }
 .btn { transition: transform 120ms cubic-bezier(.23, 1, .32, 1), background-color 150ms ease, color 150ms ease, border-color 150ms ease; }
 .btn:active { transform: scale(.98); }
 @media (prefers-reduced-motion: reduce) { .btn:active { transform: none; } .sidebar, .stat-card { transition: none; } }
+
+/* Profit page */
+.preset-row { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+.profit-net { font-size: 2rem; font-weight: 700; line-height: 1.2; margin-bottom: .75rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.profit-lines { max-width: 34rem; margin-bottom: .75rem; }
+.profit-lines > div { display: flex; justify-content: space-between; gap: 1rem; padding: .4rem 0; border-bottom: 1px solid #eef0f2; }
+.profit-lines dt { font-weight: 400; color: #495057; }
+.profit-lines dd { margin: 0; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.profit-lines .is-total { border-top: 1px solid #adb5bd; }
+.profit-lines .is-total dt, .profit-lines .is-total dd { font-weight: 700; color: #212529; }
+@media (pointer: coarse) { .preset-row .btn { min-height: 44px; display: inline-flex; align-items: center; } }

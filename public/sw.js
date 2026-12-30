@@ -3,7 +3,7 @@
    - Report pages (GET): network first. Every good page is saved with its time.
      When the network fails, the saved page is shown with "Shop offline, last updated <time>".
    - Nothing is saved from /login, /logout or /api.  Saved pages are removed on logout. */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const STATIC = 'etr-static-' + VERSION;
 const PAGES = 'etr-pages-' + VERSION;
 const MAX_PAGES = 60;
